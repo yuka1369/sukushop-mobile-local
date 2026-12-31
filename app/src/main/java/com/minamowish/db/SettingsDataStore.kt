@@ -33,10 +33,14 @@ class SettingsDataStore(private val context: Context) {
     val HELP_SEEN = booleanPreferencesKey("help_seen")
 
     val PAYDAY = stringPreferencesKey("lifestyle_payday")
+    val SHOPS = stringSetPreferencesKey("lifestyle_shops")
+    val TREAT_PRICE = stringPreferencesKey("lifestyle_treat_price")
+    val HABIT = stringPreferencesKey("lifestyle_habit")
     val FAVORITE_GENRES = stringSetPreferencesKey("lifestyle_favorite_genres")
     val SHOPPING_STYLE = stringPreferencesKey("lifestyle_shopping_style")
     val BUDGET_TIMING = stringPreferencesKey("lifestyle_budget_timing")
     val REMINDER_TIME = stringPreferencesKey("lifestyle_reminder_time")
+    val REMINDER_PACE = stringPreferencesKey("lifestyle_reminder_pace")
     val LIFESTYLE_COMPLETED = booleanPreferencesKey("lifestyle_completed")
   }
 
@@ -55,10 +59,14 @@ class SettingsDataStore(private val context: Context) {
         helpSeen = prefs[Keys.HELP_SEEN] ?: defaults.helpSeen,
         lifestyle = LifestyleProfile(
           payday = prefs[Keys.PAYDAY] ?: defaults.lifestyle.payday,
+          shops = prefs[Keys.SHOPS]?.toList()?.sorted() ?: defaults.lifestyle.shops,
+          treatPrice = prefs[Keys.TREAT_PRICE] ?: defaults.lifestyle.treatPrice,
+          habit = prefs[Keys.HABIT] ?: defaults.lifestyle.habit,
+          reminderTime = prefs[Keys.REMINDER_TIME] ?: defaults.lifestyle.reminderTime,
+          reminderPace = prefs[Keys.REMINDER_PACE] ?: defaults.lifestyle.reminderPace,
           favoriteGenres = prefs[Keys.FAVORITE_GENRES]?.toList()?.sorted() ?: defaults.lifestyle.favoriteGenres,
           shoppingStyle = prefs[Keys.SHOPPING_STYLE] ?: defaults.lifestyle.shoppingStyle,
           budgetTiming = prefs[Keys.BUDGET_TIMING] ?: defaults.lifestyle.budgetTiming,
-          reminderTime = prefs[Keys.REMINDER_TIME] ?: defaults.lifestyle.reminderTime,
           isCompleted = prefs[Keys.LIFESTYLE_COMPLETED] ?: defaults.lifestyle.isCompleted,
         ),
       )
@@ -91,10 +99,14 @@ class SettingsDataStore(private val context: Context) {
   suspend fun saveLifestyle(profile: LifestyleProfile) {
     context.minamoDataStore.edit {
       it[Keys.PAYDAY] = profile.payday
+      it[Keys.SHOPS] = profile.shops.toSet()
+      it[Keys.TREAT_PRICE] = profile.treatPrice
+      it[Keys.HABIT] = profile.habit
+      it[Keys.REMINDER_TIME] = profile.reminderTime
+      it[Keys.REMINDER_PACE] = profile.reminderPace
       it[Keys.FAVORITE_GENRES] = profile.favoriteGenres.toSet()
       it[Keys.SHOPPING_STYLE] = profile.shoppingStyle
       it[Keys.BUDGET_TIMING] = profile.budgetTiming
-      it[Keys.REMINDER_TIME] = profile.reminderTime
       it[Keys.LIFESTYLE_COMPLETED] = true
     }
   }

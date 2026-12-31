@@ -134,12 +134,22 @@ fun SettingsScreen(
     item {
       SettingsPanel(title = "生活スタイル", icon = Icons.Outlined.AutoAwesome) {
         Text(
-          text = "給料日：${lifestyle.payday} ／ 時間帯：${lifestyle.reminderTime}",
+          text = "給料日：${lifestyle.payday} ／ お高め：${lifestyle.treatPrice}",
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
           text = "よく見るジャンル：${lifestyle.favoriteGenres.joinToString("・").ifEmpty { "未選択" }}",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+          text = "お買いもののクセ：${lifestyle.habit}",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+          text = "お知らせ：${lifestyle.reminderTime} ／ ${lifestyle.reminderPace}",
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

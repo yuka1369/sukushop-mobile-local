@@ -19,10 +19,13 @@ class TextParsingTest {
     assertEquals("https://example.com/item/1", extractHttpUrl("これ見てhttps://example.com/item/1かわいい"))
 
   @Test fun `genre is not fooled by partial words`() {
-    assertEquals("ガジェット", GenreClassifier.classify("USB充電器 ブラック"))
+    assertEquals("文具・ガジェット", GenreClassifier.classify("USB充電器 ブラック"))
+    assertEquals("文具・ガジェット", GenreClassifier.classify("手帳 ボールペン"))
     assertEquals("その他", GenreClassifier.classify("ブラック 日本製"))
     assertEquals("コスメ", GenreClassifier.classify("新作リップ ティント"))
     assertEquals("家具・インテリア", GenreClassifier.classify("木製ラック"))
-    assertEquals("本・文具", GenreClassifier.classify("絵本"))
+    assertEquals("本", GenreClassifier.classify("絵本"))
+    assertEquals("推し活", GenreClassifier.classify("推し アクスタ"))
+    assertEquals("音楽", GenreClassifier.classify("ライブ Blu-ray"))
   }
 }

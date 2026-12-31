@@ -142,47 +142,125 @@ object ReminderSchedulerLogic {
     lifestyle: LifestyleProfile,
     nowMillis: Long = System.currentTimeMillis(),
   ): String {
-    // 1. 期間限定が近い
+    // 1. 期間限定が近い（「買い逃す」なら14日前から、それ以外は7日前から）
     wish.limitedUntil?.let { until ->
       val daysLeft = ceil((until - nowMillis).toDouble() / DAY_MS).toInt()
-      if (daysLeft in 0..7) {
+      if (daysLeft in 0..lifestyle.deadlineAlertDays()) {
         val whenText = if (daysLeft <= 0) "今日まで！" else "あと${daysLeft}日"
         return when (wish.limitedKind) {
-          LimitedKind.COLLAB -> "コラボグッズの販売、$whenText だよ！"
-          LimitedKind.SALE -> "セール終了まで $whenText。お得なうちに確認しよう。"
-          else -> "期間限定の終了まで $whenText です。"
+          LimitedKind.COLLAB -> if (daysLeft <= 0) {
+            "コラボグッズの販売期間、今日で終わりだよ！"
+          } else {
+            "コラボグッズの販売期間、終わり近づいているよ（$whenText）"
+          }
+          LimitedKind.SALE -> if (daysLeft <= 0) {
+            "セールは今日まで！"
+          } else {
+            "セール終了まで $whenText。いつもよりお得なうちに。"
+          }
+          else -> if (daysLeft <= 0) {
+            "期間限定の販売が今日で終わります！"
+          } else {
+            "期間限定の販売終了まで、$whenText です。"
+          }
         }
       }
     }
 
-    // 2. 高額 × 給料日
+    // 2. お高め / ちょっとお高め × 給料日（決まっていない場合はスキップ）
     val price = wish.price ?: 0L
-    if (price >= 10_000L) {
-      val nextPayday = nextDayOfMonth(lifestyle.paydayNumber(), lifestyle.preferredHour(), nowMillis)
+    val treatPrice = lifestyle.treatPriceYen()
+    val highPrice = lifestyle.highPriceYen()
+    if (lifestyle.hasFixedPayday()) {
+      val paydayNum = lifestyle.paydayNumber()
+      val hour = lifestyle.preferredHour()
+      val nextPayday = nextDayOfMonth(paydayNum, hour, nowMillis)
+      val prevPayday = previousDayOfMonth(paydayNum, hour, nowMillis)
+      val daysSince = ((nowMillis - prevPayday) / DAY_MS).toInt().coerceAtLeast(0)
       val daysUntil = ((nextPayday - nowMillis) / DAY_MS).toInt().coerceAtLeast(0)
-      return if (daysUntil <= 10) {
-        "お高めなので、お給料日まであと${daysUntil}日。入ったら考えよう！"
-      } else {
-        "お高めなので、次のお給料日（${lifestyle.payday}）に見直すのがおすすめ。"
+
+      if (price >= highPrice) {
+        return when {
+          daysSince <= 7 -> "お高めなので、お給料が入った今がチャンス！"
+          daysUntil <= 10 -> "お高めなので、お給料日まであと${daysUntil}日。入ったら今度こそ！"
+          else -> "お高めなので、次のお給料日（${lifestyle.payday}）のあとに考えるのがおすすめ。"
+        }
+      }
+      if (price >= treatPrice && daysUntil <= 14) {
+        return "お給料日前！ちょっとお高めのこれ、ご褒美にどう？"
       }
     }
 
-    if (price >= 5_000L) {
-      return "ちょっとお高めのこれ、次のタイミングでご褒美にどう？"
+    // 3. よく見るジャンル・お買いもののクセ・経過日数から候補を集めて決定的に選ぶ
+    val candidates = mutableListOf<String>()
+
+    val genreGroup = genreGroupFor(wish.category)
+    if (wish.category in lifestyle.favoriteGenres || genreGroup in lifestyle.favoriteGenres) {
+      candidates += "よく見る「${wish.category}」のアイテム。今日の気分に合うかも。"
     }
 
-    // 3. よく見るジャンル / 経過日数
-    if (lifestyle.favoriteGenres.contains(wish.category)) {
-      return "よく見る「${wish.category}」のアイテム。まだ気になってる？"
+    val matchedShop = categoryShops(wish.category).firstOrNull { it in lifestyle.shops }
+    when {
+      matchedShop != null -> candidates += "${matchedShop}の前を通りました。"
+      LifestyleProfile.SHOP_MOSTLY_ONLINE in lifestyle.shops ->
+        candidates += "ネットで似たものを見かけたら、これを思い出してね。"
+      lifestyle.shops.isEmpty() && wish.category !in lifestyle.favoriteGenres && genreGroup !in lifestyle.favoriteGenres ->
+        candidates += "${defaultShopFor(wish.category)}の前を通りました。"
+    }
+
+    val habit = lifestyle.habit
+    when {
+      habit.contains("勢い") -> candidates += "勢いで買う前に、ひと呼吸。使っている場面、思い浮かぶ？"
+      habit.contains("迷いすぎ") -> candidates += "ずっと迷っているなら、今日決めちゃおう。欲しい？もういらない？"
+      habit.contains("忘れて") -> candidates += "似たもの、もう持ってない？買う前に「買った」リストを見てみてね。"
+      habit.contains("買い逃") -> candidates += "迷っているうちに売り切れないように、今日もう一度チェック！"
     }
 
     val daysPassed = ((nowMillis - wish.createdAt) / DAY_MS).toInt()
     if (daysPassed >= 1) {
-      return "保存してから${daysPassed}日。まだ欲しい気持ち、続いてる？"
+      candidates += "保存してから${daysPassed}日。まだ欲しい気持ち、続いてる？"
     }
 
-    return wish.reminderReason ?: "あとで見直す候補に入っています。"
+    if (candidates.isEmpty()) {
+      return wish.reminderReason ?: "そろそろもう一度、見てみない？"
+    }
+    val pick = wish.id.fold(0) { acc, ch -> acc + ch.code } % candidates.size
+    return candidates[pick]
   }
+
+  private fun genreGroupFor(category: String): String =
+    when (category) {
+      "家具・インテリア", "日用品" -> "暮らし"
+      "ガジェット" -> "文具・ガジェット"
+      "本・文具" -> "本"
+      else -> category
+    }
+
+  private fun categoryShops(category: String): List<String> =
+    when (category) {
+      "コスメ", "日用品" -> listOf("ドラッグストア", "100円ショップ", "コンビニ")
+      "ファッション" -> listOf("ファッションビル")
+      "暮らし", "家具・インテリア" -> listOf("雑貨屋さん", "100円ショップ")
+      "ガジェット" -> listOf("家電量販店")
+      "文具・ガジェット" -> listOf("家電量販店", "雑貨屋さん", "100円ショップ")
+      "本", "本・文具" -> listOf("本屋さん", "100円ショップ")
+      "推し活" -> listOf("雑貨屋さん", "ファッションビル")
+      "音楽" -> listOf("本屋さん", "家電量販店")
+      else -> listOf("雑貨屋さん", "100円ショップ", "コンビニ")
+    }
+
+  private fun defaultShopFor(category: String): String =
+    when (category) {
+      "コスメ", "日用品" -> "ドラッグストア"
+      "ファッション" -> "よく行くセレクトショップ"
+      "家具・インテリア" -> "インテリアショップ"
+      "暮らし" -> "雑貨屋さん"
+      "ガジェット", "文具・ガジェット" -> "家電量販店"
+      "本", "本・文具" -> "本屋さん"
+      "推し活" -> "アニメ・グッズショップ"
+      "音楽" -> "CDショップ"
+      else -> "文房具屋さん"
+    }
 
   fun formatShortDate(millis: Long): String {
     val cal = Calendar.getInstance().apply { timeInMillis = millis }
@@ -234,9 +312,30 @@ object ReminderSchedulerLogic {
       set(Calendar.MILLISECOND, 0)
     }
     if (candidate.timeInMillis <= nowMillis) {
+      candidate.set(Calendar.DAY_OF_MONTH, 1)
       candidate.add(Calendar.MONTH, 1)
       val maxNext = candidate.getActualMaximum(Calendar.DAY_OF_MONTH)
       candidate.set(Calendar.DAY_OF_MONTH, day.coerceAtMost(maxNext))
+    }
+    return candidate.timeInMillis
+  }
+
+  private fun previousDayOfMonth(day: Int, hour: Int, nowMillis: Long): Long {
+    val cal = Calendar.getInstance().apply { timeInMillis = nowMillis }
+    val maxThisMonth = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
+    val candidate = Calendar.getInstance().apply {
+      timeInMillis = nowMillis
+      set(Calendar.DAY_OF_MONTH, day.coerceAtMost(maxThisMonth))
+      set(Calendar.HOUR_OF_DAY, hour)
+      set(Calendar.MINUTE, 0)
+      set(Calendar.SECOND, 0)
+      set(Calendar.MILLISECOND, 0)
+    }
+    if (candidate.timeInMillis > nowMillis) {
+      candidate.set(Calendar.DAY_OF_MONTH, 1)
+      candidate.add(Calendar.MONTH, -1)
+      val maxPrev = candidate.getActualMaximum(Calendar.DAY_OF_MONTH)
+      candidate.set(Calendar.DAY_OF_MONTH, day.coerceAtMost(maxPrev))
     }
     return candidate.timeInMillis
   }

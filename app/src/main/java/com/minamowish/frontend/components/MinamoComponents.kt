@@ -33,8 +33,10 @@ import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Headphones
 import androidx.compose.material.icons.outlined.HideImage
 import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.ShoppingBag
+import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -69,8 +71,10 @@ fun genreIcon(genre: String): ImageVector =
     "家具・インテリア" -> Icons.Outlined.Chair
     "暮らし" -> Icons.Outlined.Coffee
     "日用品" -> Icons.Outlined.ShoppingBag
-    "ガジェット" -> Icons.Outlined.Headphones
-    "本・文具" -> Icons.Outlined.Book
+    "ガジェット", "文具・ガジェット" -> Icons.Outlined.Headphones
+    "本", "本・文具" -> Icons.Outlined.Book
+    "推し活" -> Icons.Outlined.StarOutline
+    "音楽" -> Icons.Outlined.MusicNote
     else -> Icons.Outlined.Inventory2
   }
 

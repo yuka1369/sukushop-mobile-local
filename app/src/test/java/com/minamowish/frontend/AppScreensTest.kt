@@ -18,6 +18,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.minamowish.app.MainActivity
 import com.minamowish.app.MinamoApp
 import com.minamowish.backend.ReminderReceiver
+import com.minamowish.schema.LifestyleProfile
 import com.minamowish.schema.Wish
 import java.io.File
 import kotlinx.coroutines.runBlocking
@@ -55,6 +56,17 @@ class AppScreensTest {
 
   private fun seed() = runBlocking {
     val now = System.currentTimeMillis()
+    app.container.settingsRepository.saveLifestyle(
+      LifestyleProfile(
+        payday = "25日",
+        favoriteGenres = listOf("コスメ", "推し活", "本"),
+        treatPrice = "5,000円〜",
+        habit = "勢いで買って後悔する",
+        reminderTime = "夜（18〜22時）",
+        reminderPace = "週に数回",
+        isCompleted = true,
+      ),
+    )
     app.container.wishRepository.saveAll(
       listOf(
         Wish(name = "新作リップ コーラルピンク", category = "コスメ", price = 3850, remindAt = now - 1000),
@@ -86,7 +98,30 @@ class AppScreensTest {
   @Test @Config(qualifiers = "ja-w360dp-h740dp-night-xhdpi")
   fun `tour dark small`() = tour("-dark")
 
+  @Test fun `first launch opens diagnosis and saves answers before home`() {
+    ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+      waitForTag("diagnosis_card")
+      scenario.shot("diagnosis-step1")
+      rule.onNodeWithTag("diagnosis_option_月末").performClick()
+      rule.onNodeWithTag("diagnosis_next_button").performClick()
+      waitForTag("diagnosis_option_推し活")
+      rule.onNodeWithTag("diagnosis_option_推し活").performClick()
+      rule.onNodeWithTag("diagnosis_option_本").performClick()
+      rule.onNodeWithTag("diagnosis_option_音楽").performClick()
+      scenario.shot("diagnosis-step2")
+      rule.onNodeWithTag("diagnosis_next_button").performClick()
+      rule.onNodeWithTag("diagnosis_option_10,000円〜").performClick()
+      rule.onNodeWithTag("diagnosis_next_button").performClick()
+      rule.onNodeWithTag("diagnosis_option_期間限定を買い逃す").performClick()
+      rule.onNodeWithTag("diagnosis_next_button").performClick()
+      rule.onNodeWithTag("diagnosis_option_毎日").performClick()
+      rule.onNodeWithTag("diagnosis_complete_button").performClick()
+      waitForTag("nav_tab_home")
+    }
+  }
+
   @Test fun `quick add shows up in the wishlist`() {
+    runBlocking { app.container.settingsRepository.saveLifestyle(LifestyleProfile(isCompleted = true)) }
     ActivityScenario.launch(MainActivity::class.java).use {
       waitForTag("nav_tab_import")
       rule.onNodeWithTag("nav_tab_import").performClick()
@@ -101,6 +136,7 @@ class AppScreensTest {
   }
 
   @Test fun `hostile intent does not crash and unknown wish shows a message`() {
+    runBlocking { app.container.settingsRepository.saveLifestyle(LifestyleProfile(isCompleted = true)) }
     val base = Intent(app, MainActivity::class.java)
     ActivityScenario.launch<MainActivity>(Intent(base).putExtra(ReminderReceiver.EXTRA_OPEN_WISH_ID, "a/b?c={d}")).use {
       waitForTag("nav_tab_home")

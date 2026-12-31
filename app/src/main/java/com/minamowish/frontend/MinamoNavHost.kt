@@ -121,6 +121,30 @@ fun MinamoAppScaffold(
   onConsumeDeepLink: () -> Unit,
   onConsumeSharedImport: () -> Unit,
 ) {
+  // 初回読み込み中は背景色のみ出してホームの一瞬表示を防ぐ
+  if (!uiState.isLoaded) {
+    Box(
+      modifier = Modifier
+        .fillMaxSize()
+        .background(MaterialTheme.colorScheme.background),
+    )
+    return
+  }
+
+  // 初回起動時（生活スタイル診断が未完了）は診断画面から始める（通知・共有からの起動は妨げない）
+  if (
+    !uiState.settings.lifestyle.isCompleted &&
+    pendingRouteWishId.isNullOrBlank() &&
+    !pendingSharedNavigateToImport
+  ) {
+    DiagnosisScreen(
+      initial = uiState.settings.lifestyle,
+      editing = false,
+      onComplete = { profile -> viewModel.saveLifestyle(profile) },
+    )
+    return
+  }
+
   val navController = rememberNavController()
   val snackbarHostState = remember { SnackbarHostState() }
   var helpOpen by remember { mutableStateOf(false) }
@@ -369,6 +393,7 @@ fun MinamoAppScaffold(
         composable(Routes.DIAGNOSIS) {
           DiagnosisScreen(
             initial = uiState.settings.lifestyle,
+            editing = true,
             onBack = { navController.popBackStack() },
             onComplete = { profile ->
               viewModel.saveLifestyle(profile) {

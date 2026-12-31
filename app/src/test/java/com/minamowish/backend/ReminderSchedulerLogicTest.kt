@@ -66,4 +66,43 @@ class ReminderSchedulerLogicTest {
     assertEquals(at(2026, 1, 31, 20), payday(at(2026, 1, 10, 9)))
     assertEquals(at(2026, 2, 28, 20), payday(at(2026, 2, 10, 9)))
   }
+
+  @Test fun `lifestyle profile helpers and recommendation match mock rules`() {
+    val buyer = LifestyleProfile(
+      payday = "25日",
+      shops = listOf("ドラッグストア"),
+      treatPrice = "3,000円〜",
+      habit = "期間限定を買い逃す",
+      reminderPace = "毎日",
+    )
+    assertEquals(3_000L, buyer.treatPriceYen())
+    assertEquals(6_000L, buyer.highPriceYen())
+    assertEquals(14, buyer.deadlineAlertDays())
+
+    val now = at(2026, 5, 10, 12)
+    val limitedSoon = Wish(name = "限定リップ", category = "コスメ", limitedUntil = now + 10 * 86_400_000L)
+    val limitedMsg = ReminderSchedulerLogic.recommendationReason(limitedSoon, buyer, now)
+    assertTrue(limitedMsg, limitedMsg.contains("あと10日"))
+
+    val expensiveAfterPayday = Wish(name = "ヘッドホン", category = "ガジェット", price = 10_000L)
+    val paydayMsg = ReminderSchedulerLogic.recommendationReason(expensiveAfterPayday, buyer, at(2026, 5, 27, 12))
+    assertTrue(paydayMsg, paydayMsg.contains("チャンス"))
+
+    val normalCosme = Wish(id = "cosme-1", name = "チーク", category = "コスメ", price = 1_200L, createdAt = now)
+    val shopOrHabit = ReminderSchedulerLogic.recommendationReason(normalCosme, buyer, now)
+    assertTrue(shopOrHabit, shopOrHabit.contains("ドラッグストア") || shopOrHabit.contains("売り切れないように"))
+
+    val onlineOnly = buyer.copy(shops = listOf(LifestyleProfile.SHOP_MOSTLY_ONLINE), habit = "迷いすぎて買えない")
+    val onlineMsg = ReminderSchedulerLogic.recommendationReason(normalCosme, onlineOnly, now)
+    assertTrue(onlineMsg, onlineMsg.contains("ネット") || onlineMsg.contains("今日決めちゃおう"))
+
+    val genreUser = LifestyleProfile(
+      payday = "25日",
+      favoriteGenres = listOf("暮らし", "本", "推し活", "音楽", "文具・ガジェット"),
+      habit = "迷いすぎて買えない",
+    )
+    val oshiItem = Wish(id = "oshi-1", name = "アクスタ", category = "推し活", price = 1_500L, createdAt = now)
+    val oshiMsg = ReminderSchedulerLogic.recommendationReason(oshiItem, genreUser, now)
+    assertTrue(oshiMsg, oshiMsg.contains("よく見る「推し活」") || oshiMsg.contains("今日決めちゃおう"))
+  }
 }

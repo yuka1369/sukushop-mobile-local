@@ -17,3 +17,10 @@ local.properties
 .env
 debug.keystore
 .android-preview/
+
+# 署名鍵・秘密情報は絶対にコミットしない
+*.jks
+*.keystore
+*.p12
+.env.*
+.aistudio/
