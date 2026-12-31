@@ -1,0 +1,6 @@
+{
+  "name": "minamo",
+  "description": "スクショから欲しいものを端末内OCRで整理し、ちょうどいいタイミングで思い出させてくれるリマインドアプリ。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 以上 -->
+<data-extraction-rules>
+    <!-- スクショから読み取った文字を含むため、暗号化できない端末ではクラウドに保存しない -->
+    <cloud-backup disableIfNoEncryptionCapabilities="true">
+        <include domain="database" path="." />
+        <include domain="file" path="datastore/" />
+    </cloud-backup>
+    <!-- include を1つでも書くと「それ以外は移行しない」扱いになるため、必要なものをすべて並べる -->
+    <device-transfer>
+        <include domain="database" path="." />
+        <include domain="file" path="datastore/" />
+        <include domain="file" path="wish_images/" />
+    </device-transfer>
+</data-extraction-rules>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">minamo</string>
+    <string name="notification_channel_name">欲しいものリマインド</string>
+    <string name="notification_channel_description">スクショから登録した欲しいものを見直すタイミングをお知らせします。</string>
+    <string name="notification_private_title">minamo</string>
+    <string name="notification_private_text">見直すタイミングの欲しいものがあります</string>
+    <string name="action_bought">買った！</string>
+    <string name="action_later">あとで</string>
+    <string name="action_unneeded">いらない</string>
+    <string name="cd_cat_room">本棚のある部屋で本を読む黒猫</string>
+    <string name="cd_cat_portrait">ソファで本を読む黒猫</string>
+    <string name="cd_app_icon">minamoのアイコン</string>
+    <string name="cd_missing_image">画像が見つかりません</string>
+    <string name="privacy_policy_body">このアプリは、スクリーンショットから欲しいものを整理し、見直す時期をお知らせするアプリです。\n\n■ 端末に保存する情報\n選んだ画像、画像から読み取った文字、商品名・価格・URL・メモ、生活スタイルの回答（給料日など）、アプリの設定。これらを開発者が受け取ることはありません。\n\n■ Google に送られる情報\n文字の読み取りに Google ML Kit を使っています。画像と文字は端末の中で処理されますが、端末の機種や OS、アプリのバージョン、インストールごとの識別子、動作状況などの診断情報が Google に送られます。\n\n■ バックアップ\n端末のバックアップが有効で、暗号化できる場合に限り、欲しいもの一覧（読み取った文字を含む）と設定が、ご利用の Google アカウントのバックアップに保存されます。画像は含みません。\n\n■ 削除\n「設定」の「すべてのデータを削除」で、端末内の情報を消せます。個別に削除した項目は、約30日後に端末から完全に消えます。\n\n■ お問い合わせ\nGoogle Play のアプリ掲載ページにある、デベロッパーの連絡先へお願いします。</string>
+</resources>

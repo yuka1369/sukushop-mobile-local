@@ -1,0 +1,1104 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>minamo アーキテクチャ設計書 v6（改善版・初心者向け）</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@600;700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* Utilitarian + Technical Reference (minamo water-blue & off-white editorial theme) · Answer-first hero · Sticky section nav · Zen Kaku Gothic New + Overpass + monospace · AAA contrast >=7:1 · Radius 0px open-canvas · 4 inline SVG diagrams/charts · Static HTML/CSS only (zero JS) */
+:root {
+  --pad-x: clamp(20px, 6vw, 88px);
+  --paper: #fbfbf2;
+  --band-sea: #d4ecf4;
+  --band-alt: #ebf5f8;
+  --ink: #102029;
+  --ink2: #243944;
+  --mute: #384e59;
+  --hair: #b9c9cf;
+  --accent: #d6127e;
+  --accent-text: #a50b5e;
+  --accent-2: #a8551b;
+  --accent-2-text: #853d0c;
+  --accent-3: #0b6e78;
+}
+
+* { box-sizing: border-box; min-width: 0; }
+html { scroll-padding-top: 68px; scroll-behavior: smooth; }
+body {
+  margin: 0;
+  padding: 0 var(--pad-x) 84px;
+  background: var(--paper);
+  color: var(--ink);
+  font: 16px/1.75 "Zen Kaku Gothic New", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  overflow-x: clip;
+}
+
+h1, h2, h3 {
+  font-family: "Overpass", "Zen Kaku Gothic New", sans-serif;
+  line-height: 1.2;
+  margin: 0;
+  text-wrap: pretty;
+}
+h1 {
+  font-weight: 900;
+  font-size: clamp(30px, 4.4vw, 48px);
+  letter-spacing: -0.02em;
+}
+h2 {
+  font-weight: 900;
+  font-size: clamp(23px, 2.8vw, 31px);
+  margin-bottom: 0.55em;
+  letter-spacing: -0.01em;
+}
+h3 {
+  font-weight: 700;
+  font-size: 18px;
+  margin: 1.4em 0 0.45em;
+}
+p { margin: 0.55em 0; max-width: 72ch; color: var(--ink2); }
+a { color: var(--accent-2-text); text-decoration-thickness: 1.5px; text-underline-offset: 2px; }
+a:hover { color: var(--accent-text); }
+code {
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: 0.88em;
+  background: #e6eff2;
+  color: var(--ink);
+  padding: 1px 5px;
+  overflow-wrap: anywhere;
+}
+strong { color: var(--ink); font-weight: 700; }
+
+/* Full-bleed bands */
+.hero {
+  background: var(--band-sea);
+  margin-inline: calc(-1 * var(--pad-x));
+  padding: clamp(36px, 5vw, 68px) var(--pad-x) clamp(28px, 4vw, 48px);
+  border-bottom: 2px solid var(--ink);
+}
+.sec, .sec-alt {
+  margin-inline: calc(-1 * var(--pad-x));
+  padding: clamp(38px, 4.8vw, 64px) var(--pad-x);
+  border-bottom: 1px solid var(--hair);
+}
+.sec-alt { background: var(--band-alt); }
+.in { max-width: 1180px; margin: 0 auto; }
+
+.lede {
+  font-size: clamp(16.5px, 1.5vw, 19px);
+  line-height: 1.7;
+  max-width: 68ch;
+  color: var(--ink);
+  margin-top: 0.9em;
+}
+.meta {
+  font-size: 13.5px;
+  color: var(--mute);
+  margin-top: 1em;
+}
+
+/* Sticky nav */
+nav.toc {
+  margin-inline: calc(-1 * var(--pad-x));
+  padding: 0 var(--pad-x);
+  background: var(--paper);
+  border-bottom: 1px solid var(--hair);
+  display: flex;
+  gap: 0 15px;
+  overflow-x: auto;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 700;
+}
+nav.toc a {
+  flex: none;
+  color: var(--ink);
+  text-decoration: none;
+  padding: 13px 0;
+  border-bottom: 2px solid transparent;
+}
+nav.toc a:hover { color: var(--accent-text); border-bottom-color: var(--accent); }
+@media screen and (min-width: 860px) {
+  nav.toc { position: sticky; top: 0; z-index: 10; }
+}
+
+/* Open strips & multi-column layouts (zero cards) */
+.strip3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px 36px;
+  margin-top: 22px;
+  border-top: 2px solid var(--ink);
+}
+.strip3 > div {
+  padding-top: 14px;
+  border-bottom: 1px solid var(--hair);
+  padding-bottom: 14px;
+}
+.strip3 b {
+  display: block;
+  font-family: "Overpass", "Zen Kaku Gothic New", sans-serif;
+  font-size: 18px;
+  line-height: 1.3;
+  margin-bottom: 5px;
+  color: var(--ink);
+}
+.strip3 p { margin: 0; font-size: 14.5px; line-height: 1.65; }
+
+.cols2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px 48px;
+  margin-top: 16px;
+}
+.cols2 > div {
+  border-top: 2px solid var(--ink);
+  padding-top: 10px;
+}
+.cols2 h3 { margin-top: 2px; }
+
+.cols2.accent-top > div { border-top-color: var(--accent-2); }
+.cols2.mag-top > div { border-top-color: var(--accent); }
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px 32px;
+  margin: 22px 0 6px;
+}
+.stats > div {
+  border-top: 2px solid var(--ink);
+  padding-top: 10px;
+}
+.big-num {
+  font-family: "Overpass", sans-serif;
+  font-weight: 800;
+  font-size: clamp(28px, 3.2vw, 40px);
+  line-height: 1.1;
+  color: var(--accent-text);
+  display: block;
+}
+.stats span.cap { font-size: 13.5px; color: var(--mute); display: block; margin-top: 4px; }
+
+/* Timeline / phase steps */
+.steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
+  margin-top: 20px;
+  border-left: 3px solid var(--accent);
+}
+.steps > div {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--hair);
+  border-right: 1px solid var(--hair);
+}
+.steps em {
+  display: block;
+  font-style: normal;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--accent-text);
+  margin-bottom: 2px;
+}
+.steps b { display: block; font-size: 15px; color: var(--ink); margin-bottom: 3px; }
+.steps span { font-size: 13.5px; color: var(--mute); line-height: 1.55; display: block; }
+
+/* Lists */
+ul.clean, ol.clean {
+  margin: 8px 0 0;
+  padding-left: 1.25em;
+  max-width: 74ch;
+}
+ul.clean li, ol.clean li { margin: 0.45em 0; color: var(--ink2); font-size: 15px; }
+
+/* Key-value open rows (used instead of excess tables) */
+dl.kv {
+  margin: 14px 0 0;
+  border-top: 2px solid var(--ink);
+}
+dl.kv > div {
+  display: grid;
+  grid-template-columns: minmax(170px, 240px) minmax(0, 1fr);
+  gap: 6px 24px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--hair);
+  align-items: baseline;
+}
+dl.kv dt { font-weight: 700; font-size: 14.5px; color: var(--ink); }
+dl.kv dd { margin: 0; font-size: 14.5px; color: var(--ink2); }
+
+/* Glossary */
+dl.gl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 40px;
+  margin: 0;
+}
+dl.gl > div {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--hair);
+}
+dl.gl dt { font-weight: 700; font-size: 15px; color: var(--ink); }
+dl.gl dt small { font-weight: 400; font-size: 12.5px; color: var(--mute); margin-left: 6px; }
+dl.gl dd { margin: 4px 0 0; font-size: 14px; color: var(--ink2); line-height: 1.6; }
+.g-cat { margin-top: 28px; }
+.g-cat h3 {
+  border-bottom: 2px solid var(--ink);
+  padding-bottom: 6px;
+  margin: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.g-cat h3 span { font-size: 13px; color: var(--mute); font-weight: 700; }
+
+/* Tables (max 3 open tables) */
+.table-wrap { overflow-x: auto; margin-top: 16px; }
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 14.5px;
+  text-align: left;
+}
+th, td {
+  vertical-align: top;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--hair);
+  line-height: 1.55;
+}
+th {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--mute);
+  border-bottom: 2px solid var(--ink);
+  background: transparent;
+}
+td:first-child { font-weight: 700; color: var(--ink); }
+td.num, th.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.badge-add {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent-text);
+  border: 1px solid var(--accent-text);
+  padding: 0 5px;
+  margin-right: 4px;
+}
+.badge-fix {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent-2-text);
+  border: 1px solid var(--accent-2-text);
+  padding: 0 5px;
+  margin-right: 4px;
+}
+
+/* Figures & SVGs */
+figure.fig {
+  margin: 24px 0 0;
+  padding: 0;
+}
+.fig-title {
+  font-family: "Overpass", "Zen Kaku Gothic New", sans-serif;
+  font-size: clamp(18px, 1.8vw, 21px);
+  font-weight: 800;
+  line-height: 1.3;
+  color: var(--ink);
+  margin: 0 0 10px;
+}
+.svg-scroll {
+  overflow-x: auto;
+  border-top: 2px solid var(--ink);
+  border-bottom: 1px solid var(--hair);
+  background: #ffffff;
+  padding: 10px 0;
+}
+figure.fig svg {
+  display: block;
+  width: 100%;
+  min-width: 720px;
+  height: auto;
+  font-family: "Zen Kaku Gothic New", "Hiragino Sans", sans-serif;
+}
+figure.fig svg.compact-svg { min-width: 560px; }
+figcaption {
+  font-size: 13px;
+  color: var(--mute);
+  margin-top: 8px;
+  line-height: 1.55;
+}
+
+/* SVG classes */
+svg .dev { fill: #fbfbf2; stroke: #102029; stroke-width: 2; }
+svg .cloud { fill: #ebf5f8; stroke: #102029; stroke-width: 2; }
+svg .lay { fill: #ffffff; stroke: #b9c9cf; stroke-width: 1.4; }
+svg .chip { fill: #fbfbf2; stroke: #8aa0a9; stroke-width: 1.3; }
+svg .key { fill: #fdf2f8; stroke: #d6127e; stroke-width: 2.2; }
+svg .fix { fill: #fef6ee; stroke: #a8551b; stroke-width: 2; stroke-dasharray: 5 3; }
+svg .teal { fill: #eef8f9; stroke: #0b6e78; stroke-width: 1.8; }
+svg .divline { stroke: #a8551b; stroke-width: 1.8; stroke-dasharray: 7 5; }
+svg text { fill: #102029; font-size: 13px; }
+svg .t { font-size: 16px; font-weight: 800; }
+svg .b { font-weight: 700; font-size: 13.5px; }
+svg .s { font-size: 12px; fill: #384e59; }
+svg .m { fill: #a50b5e; font-weight: 700; font-size: 12px; }
+svg .br { fill: #853d0c; font-weight: 700; font-size: 12px; }
+svg .tl { fill: #0b6e78; font-weight: 700; font-size: 12px; }
+svg .ar { stroke: #102029; stroke-width: 1.6; fill: none; }
+svg .arm { stroke: #d6127e; stroke-width: 2; fill: none; }
+svg .arb { stroke: #a8551b; stroke-width: 1.8; fill: none; }
+svg .art { stroke: #0b6e78; stroke-width: 1.8; fill: none; }
+svg .hd { fill: #102029; }
+svg .hdm { fill: #d6127e; }
+svg .hdb { fill: #a8551b; }
+svg .hdt { fill: #0b6e78; }
+svg .bar-group { transition: opacity 0.15s; cursor: default; }
+svg .bar-group:hover { opacity: 0.85; }
+
+/* Callout line (no box) */
+.note-line {
+  border-left: 4px solid var(--accent-2);
+  padding: 2px 0 2px 16px;
+  margin: 18px 0;
+  max-width: 72ch;
+}
+.note-line strong { color: var(--accent-2-text); }
+
+/* Sources */
+ol.src {
+  margin: 14px 0 0;
+  padding-left: 1.5em;
+  font-size: 13.5px;
+  color: var(--ink2);
+}
+ol.src li { margin: 0.35em 0; overflow-wrap: anywhere; }
+
+footer {
+  margin-top: 28px;
+  padding-top: 16px;
+  border-top: 1px solid var(--hair);
+  font-size: 13px;
+  color: var(--mute);
+}
+
+/* Responsive */
+@media screen and (max-width: 900px) {
+  .strip3, .cols2, .stats, .steps, dl.gl { grid-template-columns: minmax(0, 1fr); }
+  dl.kv > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+}
+
+@media print {
+  @page { size: A4; margin: 12mm 8mm; background: var(--paper, #fff); }
+  :root { --pad-x: 4mm; }
+  html, body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0 !important; padding: 0 var(--pad-x) !important; }
+  *:not(.img-wrap) { overflow: visible !important; }
+  * { white-space: normal !important; }
+  section, .sec, .sec-s { margin-top: 32px !important; }
+  table { display: table !important; width: 100% !important; max-width: 100% !important; table-layout: auto !important; border-collapse: collapse; font-size: 12px; }
+  thead { display: table-header-group; }
+  tfoot { display: table-row-group; }
+  th, td { overflow-wrap: break-word; padding: 6px 8px !important; }
+  img, svg { max-width: 100% !important; max-height: 185mm; height: auto; }
+  pre, code { white-space: pre-wrap !important; overflow-wrap: break-word; }
+  tr, li, dt, dd, img, svg, figure, blockquote, pre, article, section > div > div, section > div:has(> h2:last-child, > h3:last-child) { break-inside: avoid; }
+  h1, h2, h3, h4, h5, h6, dt, :first-child:has(+ h2, + h3, + h4) { break-after: avoid; break-inside: avoid; }
+  p { orphans: 3; widows: 3; }
+  main > :last-child, section:last-child, ol:last-child, ul:last-child, li:last-child { margin-bottom: 0 !important; }
+  .strip3, .cols2, .stats, .steps, dl.gl, dl.kv > div { break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="in">
+    <h1>minamo アーキテクチャ設計書 v6</h1>
+    <p class="lede">スクショ欲しいものリマインドアプリ「minamo」を、<strong>個人開発でも迷わず作り始められ、後から崩れない構成</strong>に組み直した改訂版です。v5 の「端末完結＋サーバーレスの薄いクラウド」という強みはそのままに、レビューで見つかった<strong>上書き競合・OS制約・費用暴走・過剰なモジュール分割・外部データ安全対策</strong>の穴をふさぎました。</p>
+    <p class="lede">一言でいえば、<strong>「最初は小さく1周動かし、データの土台（UUID・上書き防止・画像管理）と安全装置（キルスイッチ・再スケジュール）だけは最初から仕込む」</strong>設計です。</p>
+    <p class="meta">改訂 2026年12月25日（v6：レビュー指摘を反映した実装準備版） ／ 対象：Android（minSdk 31・targetSdk 36） ／ 初めて読む人は <a href="#glossary">用語リスト</a> を辞書代わりにどうぞ</p>
+  </div>
+</header>
+
+<nav class="toc" aria-label="目次">
+  <a href="#changes">改善点</a>
+  <a href="#phases">段階リリース</a>
+  <a href="#map">全体構成図</a>
+  <a href="#lifecycle">データ・状態遷移</a>
+  <a href="#safety">安全・OS制約</a>
+  <a href="#cloud">クラウド・費用</a>
+  <a href="#feeds">外部フィード</a>
+  <a href="#client">技術選定</a>
+  <a href="#decide">事前決定事項</a>
+  <a href="#glossary">用語リスト</a>
+  <a href="#sources">出典</a>
+</nav>
+
+<main>
+
+<section class="sec" id="changes">
+  <div class="in">
+    <h2>v5 の弱点をすべて塞いだ、v6 の9つの改善</h2>
+    <p>v5 の時点で「サーバーを置かない」「有料枠 Gemini で学習を防ぐ」「店舗一覧を配って位置情報を外に出さない」という大方針は完成していました。v6 では、<strong>実際にコードを書いて運用するときに事故りやすい箇所</strong>に絞って手を入れています。</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>区分</th>
+            <th>v5 で不足・弱点だったこと</th>
+            <th>v6 での改善策（なぜ効くか）</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="badge-fix">修正</span>開発規模</td>
+            <td>最初から core 13・feature 7 モジュール＋最新β技術を全部載せる計画で、1人開発では重すぎた</td>
+            <td>MVP は <strong>1〜4 モジュール</strong>で始め、「共有→OCR→3択→通知→判断」の1周を最短で完成させる</td>
+          </tr>
+          <tr>
+            <td><span class="badge-add">追加</span>AI 競合防止</td>
+            <td>後から届く Gemini の結果で、ユーザーが先に手直しした商品名や日時を上書きしてしまうリスク</td>
+            <td>フィールド単位の <code>isUserEdited</code> フラグを導入し、手動編集済みの項目は AI で上書きしない</td>
+          </tr>
+          <tr>
+            <td><span class="badge-add">追加</span>OS 再予約</td>
+            <td>アラームの再予約が「再起動」と「アプリ更新」だけだった</td>
+            <td><strong>時刻変更・タイムゾーン変更・正確なアラーム権限の取り消し／再付与</strong>も監視して張り直す</td>
+          </tr>
+          <tr>
+            <td><span class="badge-add">追加</span>費用・暴走防止</td>
+            <td>端末側の月300回カウンターは「データ消去・再インストール」でリセットされる</td>
+            <td>Remote Config に<strong>クラウド AI キルスイッチ</strong>を追加し、バグや異常課金時にアプリ更新なしで即停止する</td>
+          </tr>
+          <tr>
+            <td><span class="badge-add">追加</span>同意撤回</td>
+            <td>クラウド AI や計測の同意を「後からオフ」にしたときの処理が未定義</td>
+            <td>設定画面に撤回導線を置き、オフにした瞬間に <strong>WorkManager の送信待ちキューを即キャンセル</strong>する</td>
+          </tr>
+          <tr>
+            <td><span class="badge-add">追加</span>将来同期の土台</td>
+            <td>「将来 Repository 差し替えで同期できる」とあったが ID 設計が未記載</td>
+            <td>Room の主キーを最初から <strong>UUID</strong> にし、<code>updatedAt</code> と論理削除 <code>deletedAt</code> を持たせる</td>
+          </tr>
+          <tr>
+            <td><span class="badge-add">追加</span>画像とロック</td>
+            <td>画像の容量管理や、アプリロック中の画面プレビュー露出への対策がなかった</td>
+            <td>削除・購入後の画像クリーンアップ（GC）と、タスク画面隠し <code>FLAG_SECURE</code>・ロック画面非表示を追加</td>
+          </tr>
+          <tr>
+            <td><span class="badge-add">追加</span>外部データ安全</td>
+            <td>コラボ収集ジョブの入力汚染（プロンプトインジェクション）や店舗データの2MB制限が未検討</td>
+            <td>JSON Schema 検証＋異常値除去、<code>ETag</code> キャッシュ、店舗フィードは<strong>地域分割（県別など）</strong>で軽量化</td>
+          </tr>
+          <tr>
+            <td><span class="badge-fix">修正</span>互換性検証</td>
+            <td>Room 3・Navigation 3・AGP 9 など最新系を組み合わせる前提のリスクが未対策</td>
+            <td>着手初日に<strong>技術スパイク（クリーンビルド確認）</strong>を行い、詰まる箇所は1つ前の安定版へ倒す</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="sec-alt" id="phases">
+  <div class="in">
+    <h2>作り方の順番：最初は1つの輪を完成させ、あとから広げる</h2>
+    <p>初心者でも挫折しないコツは、<strong>「最初から全部作らない」</strong>ことです。minamo の一番の価値は「スクショを共有したら、忘れた頃に思い出させてくれて、1タップで決められる」こと。そこだけを最小構成で動かしてから、便利機能を足します。</p>
+    <figure class="fig">
+      <p class="fig-title">MVP はモジュールを最小に絞り、機能ごとに3段階で安全に広げる</p>
+      <div class="svg-scroll">
+        <svg viewBox="0 0 980 260" role="img" aria-label="minamo の段階的開発ロードマップ。MVP（最初に出す最小版）、v1.1（安心と使いやすさの強化）、Phase 2（外部データと店舗連携）、将来 F-34（クラウド同期）。">
+          <defs>
+            <marker id="ar-road" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0L10,5L0,10z" class="hd"/></marker>
+          </defs>
+          <!-- Phase 0 -->
+          <rect class="key" x="20" y="28" width="215" height="196" rx="6"/>
+          <text class="m" x="36" y="54">STEP 1 · MVP（まずここ）</text>
+          <text class="b" x="36" y="78">1つの輪を動かし切る</text>
+          <text class="s" x="36" y="106">・共有メニュー＋写真選択</text>
+          <text class="s" x="36" y="128">・ML Kit 日本語OCR（端末内）</text>
+          <text class="s" x="36" y="150">・3択リマインド＋Room保存</text>
+          <text class="s" x="36" y="172">・AlarmManager＋通知ボタン</text>
+          <text class="s" x="36" y="194">・最小1〜4モジュール構成</text>
+          <text class="tl" x="36" y="214">追加コスト：0円</text>
+
+          <line class="ar" x1="238" y1="126" x2="262" y2="126" marker-end="url(#ar-road)"/>
+
+          <!-- Phase 1 -->
+          <rect class="teal" x="266" y="28" width="215" height="196" rx="6"/>
+          <text class="tl" x="282" y="54">STEP 2 · v1.1（品質強化）</text>
+          <text class="b" x="282" y="78">AI精度と安心感を足す</text>
+          <text class="s" x="282" y="106">・同意者のクラウドAI（Gemini）</text>
+          <text class="s" x="282" y="128">・キルスイッチ＋同意撤回導線</text>
+          <text class="s" x="282" y="150">・生体ロック＋FLAG_SECURE</text>
+          <text class="s" x="282" y="172">・JSON書き出し（F-33）</text>
+          <text class="s" x="282" y="194">・Analytics/Crashlytics（同意者）</text>
+          <text class="s" x="282" y="214">固定費：ほぼ0円（AI従量）</text>
+
+          <line class="ar" x1="484" y1="126" x2="508" y2="126" marker-end="url(#ar-road)"/>
+
+          <!-- Phase 2 -->
+          <rect class="chip" x="512" y="28" width="215" height="196" rx="6"/>
+          <text class="br" x="528" y="54">STEP 3 · Phase 2（拡張）</text>
+          <text class="b" x="528" y="78">外の情報・店舗とつなぐ</text>
+          <text class="s" x="528" y="106">・コラボ収集ジョブ＋フィード</text>
+          <text class="s" x="528" y="128">・地域別店舗フィード＋Geofence</text>
+          <text class="s" x="528" y="150">・過去スクショ一括取込（端末内）</text>
+          <text class="s" x="528" y="172">・Roborazzi / Baseline Profile</text>
+          <text class="s" x="528" y="194">・必要になった機能だけ分割</text>
+          <text class="s" x="528" y="214">審査：背景位置情報・写真権限</text>
+
+          <line class="ar" x1="730" y1="126" x2="754" y2="126" marker-end="url(#ar-road)"/>
+
+          <!-- Future -->
+          <rect class="fix" x="758" y="28" width="202" height="196" rx="6"/>
+          <text class="br" x="774" y="54">STEP 4 · 将来（F-34）</text>
+          <text class="b" x="774" y="78">機種変更・複数端末同期</text>
+          <text class="s" x="774" y="106">・Firebase Authentication</text>
+          <text class="s" x="774" y="128">・Cloud Firestore（同期DB）</text>
+          <text class="s" x="774" y="150">・画像クラウド保存（任意）</text>
+          <text class="s" x="774" y="172">・Repositoryの中身だけ差替</text>
+          <text class="s" x="774" y="194">※UUID設計済みなので移行が楽</text>
+        </svg>
+      </div>
+      <figcaption>最初から 20 モジュールに分ける必要はありません。Kotlin のパッケージ分け（ui / domain / data）で始め、変更が増えてから Gradle モジュールへ切り出せば手戻りを防げます。</figcaption>
+    </figure>
+    <div class="strip3">
+      <div>
+        <b>MVP でやらないこと</b>
+        <p>ログイン、クラウド同期、コラボ収集、ジオフェンス、写真全体を読む権限（<code>READ_MEDIA_IMAGES</code>）、スクショ比較テスト（Roborazzi）は Step 2 以降へ回します。</p>
+      </div>
+      <div>
+        <b>それでも最初から入れるもの</b>
+        <p><strong>UUID 主キー</strong>、<code>isUserEdited</code> フラグ、<strong>時刻・権限変化時の再予約</strong>、画像ファイルの削除ルール、<strong>データ層（Repository）の分離</strong>の5つだけは最初に組みます。</p>
+      </div>
+      <div>
+        <b>モジュールを切る合図</b>
+        <p>「ビルドが遅くなってきた」「複数人で別画面を触る」「AI 部分だけ別アプリや KMP で再利用したい」と感じたタイミングで切り出します。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="map">
+  <div class="in">
+    <h2>全体構成図：スマホの中で完結し、必要なときだけ安全に外へ</h2>
+    <p>茶色の点線より左が「利用者のスマホの中」、右が「インターネット上のクラウド（Firebase）」です。<strong>データと記憶の正本（唯一の正しい版）はスマホの中の Room</strong> に置き、クラウドには常に動くサーバーや会員データベースを持ちません。</p>
+    <figure class="fig">
+      <p class="fig-title">端末内の安全装置（上書き防止・再予約・同意撤回）とクラウド側のキルスイッチで破綻を防ぐ</p>
+      <div class="svg-scroll">
+        <svg viewBox="0 0 1180 790" role="img" aria-label="minamo v6 の全体構成図。左が Android 端末内の入口・UI層・ドメイン層・データ層・バックグラウンド層、右が Firebase のサーバーレスクラウド。v6 で追加した isUserEdited 上書き防止、UUID、画像GC、時刻変更/権限変化の受信、同意撤回キャンセル、Remote Config キルスイッチを強調表示。">
+          <defs>
+            <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="hd"/></marker>
+            <marker id="am" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="hdm"/></marker>
+            <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="hdb"/></marker>
+          </defs>
+
+          <!-- Device frame -->
+          <rect class="dev" x="16" y="20" width="790" height="750" rx="22"/>
+          <text class="t" x="40" y="54">Android 端末 ― minamo アプリ（データの正本はここ）</text>
+          <text class="s" x="782" y="54" text-anchor="end">単一 Activity · DI は Hilt · 最小構成から開始</text>
+
+          <!-- Entry points -->
+          <text class="s" x="40" y="82">入口（OS や操作から届くきっかけ）</text>
+          <rect class="chip" x="40" y="90" width="140" height="38" rx="4"/><text x="110" y="114" text-anchor="middle">共有メニュー F-02</text>
+          <rect class="chip" x="190" y="90" width="140" height="38" rx="4"/><text x="260" y="114" text-anchor="middle">写真を選ぶ Picker</text>
+          <rect class="chip" x="340" y="90" width="140" height="38" rx="4"/><text x="410" y="114" text-anchor="middle">通知ボタン R-50</text>
+          <rect class="fix" x="490" y="90" width="170" height="38" rx="4"/><text class="b" x="575" y="108" text-anchor="middle">再起動・時刻/権限変更</text><text class="s" x="575" y="122" text-anchor="middle">BOOT / TIME / EXACT</text>
+          <rect class="fix" x="670" y="90" width="114" height="38" rx="4"/><text x="727" y="108" text-anchor="middle">店の近く</text><text class="s" x="727" y="122" text-anchor="middle">Phase 2</text>
+          <path class="ar" d="M260 128V154" marker-end="url(#a)"/>
+          <text class="s" x="268" y="145">Intent</text>
+
+          <!-- UI Layer -->
+          <rect class="lay" x="40" y="158" width="744" height="106" rx="4"/>
+          <text class="b" x="56" y="182">UI 層（画面）</text>
+          <text class="s" x="180" y="182">Compose · ViewModel · Navigation 3 · 状態は下から上へ、操作は上から下へ（UDF）</text>
+          <rect class="key" x="56" y="198" width="212" height="50" rx="4"/><text class="b" x="162" y="220" text-anchor="middle">いつ思い出す？シート</text><text class="s" x="162" y="238" text-anchor="middle">期限3日前・給料日・週末</text>
+          <rect class="chip" x="280" y="198" width="144" height="50" rx="4"/><text x="352" y="220" text-anchor="middle">欲しいもの一覧</text><text class="s" x="352" y="238" text-anchor="middle">画像なし表示に対応</text>
+          <rect class="chip" x="436" y="198" width="144" height="50" rx="4"/><text x="508" y="220" text-anchor="middle">詳細・編集画面</text><text class="s" x="508" y="238" text-anchor="middle">手動編集を保護</text>
+          <rect class="fix" x="592" y="198" width="176" height="50" rx="4"/><text class="b" x="680" y="220" text-anchor="middle">設定・同意撤回・ロック</text><text class="s" x="680" y="238" text-anchor="middle">FLAG_SECURE / 生体認証</text>
+
+          <path class="arm" d="M260 294V268" marker-end="url(#am)"/>
+          <text class="m" x="268" y="286">UiState（StateFlow）</text>
+          <path class="ar" d="M440 268V294" marker-end="url(#a)"/>
+          <text class="s" x="448" y="286">ユーザー操作（メソッド呼び出し）</text>
+
+          <!-- Domain Layer -->
+          <rect class="lay" x="40" y="298" width="744" height="82" rx="4"/>
+          <text class="b" x="56" y="322">ドメイン層（業務の決まり・再利用する手順だけ）</text>
+          <rect class="chip" x="56" y="334" width="132" height="34" rx="4"/><text x="122" y="356" text-anchor="middle">解析して登録</text>
+          <rect class="chip" x="198" y="334" width="132" height="34" rx="4"/><text x="264" y="356" text-anchor="middle">タイミング提案</text>
+          <rect class="fix" x="340" y="334" width="150" height="34" rx="4"/><text class="b" x="415" y="356" text-anchor="middle">AI結果マージ規則</text>
+          <rect class="key" x="500" y="334" width="142" height="34" rx="4"/><text class="b" x="571" y="356" text-anchor="middle">通知上限・優先度</text>
+          <rect class="chip" x="652" y="334" width="116" height="34" rx="4"/><text x="710" y="356" text-anchor="middle">同意撤回処理</text>
+
+          <path class="arm" d="M260 408V384" marker-end="url(#am)"/>
+          <path class="ar" d="M440 384V408" marker-end="url(#a)"/>
+
+          <!-- Data Layer -->
+          <rect class="lay" x="40" y="412" width="744" height="196" rx="4"/>
+          <text class="b" x="56" y="436">データ層（Repository だけを外へ公開 · 将来 F-34 ではここを差し替える）</text>
+          <rect class="chip" x="56" y="450" width="170" height="32" rx="4"/><text x="141" y="471" text-anchor="middle">WishRepository</text>
+          <rect class="chip" x="236" y="450" width="170" height="32" rx="4"/><text x="321" y="471" text-anchor="middle">ReminderRepository</text>
+          <rect class="chip" x="416" y="450" width="170" height="32" rx="4"/><text x="501" y="471" text-anchor="middle">SettingsRepository</text>
+          <rect class="chip" x="596" y="450" width="172" height="32" rx="4"/><text x="682" y="471" text-anchor="middle">FeedRepository（Phase 2）</text>
+
+          <rect class="key" x="56" y="502" width="142" height="88" rx="4"/><text class="b" x="127" y="528" text-anchor="middle">Room DB</text><text class="s" x="127" y="547" text-anchor="middle">UUID主キー / SSOT</text><text class="s" x="127" y="564" text-anchor="middle">isUserEdited</text><text class="s" x="127" y="580" text-anchor="middle">updatedAt・論理削除</text>
+          <rect class="chip" x="208" y="502" width="132" height="88" rx="4"/><text class="b" x="274" y="528" text-anchor="middle">DataStore</text><text class="s" x="274" y="547" text-anchor="middle">給料日・通知上限</text><text class="s" x="274" y="564" text-anchor="middle">AI同意・月回数</text><text class="s" x="274" y="580" text-anchor="middle">（キル状態も保持）</text>
+          <rect class="fix" x="350" y="502" width="134" height="88" rx="4"/><text class="b" x="417" y="528" text-anchor="middle">画像ファイル</text><text class="s" x="417" y="547" text-anchor="middle">アプリ専用領域</text><text class="s" x="417" y="564" text-anchor="middle">縮小版＋上限サイズ</text><text class="s" x="417" y="580" text-anchor="middle">削除時GCで掃除</text>
+          <rect class="key" x="494" y="502" width="140" height="88" rx="4"/><text class="b" x="564" y="528" text-anchor="middle">Analyzer</text><text class="s" x="564" y="547" text-anchor="middle">ML Kit 日本語OCR</text><text class="s" x="564" y="564" text-anchor="middle">Gemini Nano（対応機）</text><text class="s" x="564" y="580" text-anchor="middle">JSON Schema検証</text>
+          <rect class="chip" x="644" y="502" width="124" height="88" rx="4"/><text class="b" x="706" y="528" text-anchor="middle">Network</text><text class="s" x="706" y="547" text-anchor="middle">Firebase SDK</text><text class="s" x="706" y="564" text-anchor="middle">OkHttp（ETag）</text><text class="s" x="706" y="580" text-anchor="middle">タイムアウト設定</text>
+
+          <!-- Background Layer -->
+          <rect class="lay" x="40" y="624" width="744" height="128" rx="4"/>
+          <text class="b" x="56" y="648">バックグラウンド・OS連携層（アプリを閉じていても動く部分）</text>
+          <rect class="key" x="56" y="662" width="174" height="76" rx="4"/><text class="b" x="143" y="688" text-anchor="middle">AlarmManager</text><text class="s" x="143" y="707" text-anchor="middle">正確なアラーム（±5分）</text><text class="s" x="143" y="724" text-anchor="middle">非許可時は setWindow</text>
+          <rect class="fix" x="240" y="662" width="184" height="76" rx="4"/><text class="b" x="332" y="688" text-anchor="middle">WorkManager</text><text class="s" x="332" y="707" text-anchor="middle">AI送信待ち・フィード取得</text><text class="s" x="332" y="724" text-anchor="middle">同意撤回で即キャンセル</text>
+          <rect class="chip" x="434" y="662" width="166" height="76" rx="4"/><text class="b" x="517" y="688" text-anchor="middle">Geofencing（Ph.2）</text><text class="s" x="517" y="707" text-anchor="middle">半径150m〜・100件以内</text><text class="s" x="517" y="724" text-anchor="middle">位置は外へ送らない</text>
+          <rect class="chip" x="610" y="662" width="158" height="76" rx="4"/><text class="b" x="689" y="688" text-anchor="middle">通知 · FCM 受信</text><text class="s" x="689" y="707" text-anchor="middle">VISIBILITY_PRIVATE</text><text class="s" x="689" y="724" text-anchor="middle">上限チェック後に表示</text>
+
+          <path class="ar" d="M127 590V658" marker-end="url(#a)"/>
+          <path class="ar" d="M332 590V658" marker-end="url(#a)" stroke-dasharray="3 3"/>
+
+          <!-- Boundary -->
+          <line class="divline" x1="822" y1="20" x2="822" y2="770"/>
+          <text class="br" x="822" y="14" text-anchor="middle">端末の外の境界</text>
+
+          <!-- Cloud Frame -->
+          <rect class="cloud" x="840" y="20" width="324" height="750" rx="22"/>
+          <text class="t" x="864" y="54">クラウド（Firebase）</text>
+          <text class="s" x="864" y="74">常時稼働サーバーなし · 固定費ほぼ0円</text>
+
+          <rect class="key" x="864" y="96" width="276" height="62" rx="4"/><text class="b" x="1002" y="121" text-anchor="middle">Firebase AI Logic</text><text class="s" x="1002" y="142" text-anchor="middle">App Check で正規アプリのみ許可</text>
+          <path class="ar" d="M1002 158V178" marker-end="url(#a)"/>
+          <rect class="chip" x="864" y="182" width="276" height="58" rx="4"/><text class="b" x="1002" y="206" text-anchor="middle">Gemini API（有料枠）</text><text class="s" x="1002" y="226" text-anchor="middle">学習に使わない・画像残さない</text>
+
+          <rect class="fix" x="864" y="258" width="276" height="74" rx="4"/><text class="b" x="1002" y="282" text-anchor="middle">Remote Config</text><text class="s" x="1002" y="302" text-anchor="middle">AIモデル名・セール日</text><text class="br" x="1002" y="320" text-anchor="middle">クラウドAI停止キルスイッチ</text>
+
+          <rect class="chip" x="864" y="350" width="276" height="58" rx="4"/><text class="b" x="1002" y="374" text-anchor="middle">Analytics · Crashlytics</text><text class="s" x="1002" y="394" text-anchor="middle">既定オフ · 同意者の回数だけ送信</text>
+
+          <rect class="lay" x="864" y="426" width="276" height="148" rx="4"/>
+          <text class="b" x="880" y="452">外へ出してよいもの（同意時）</text>
+          <text class="s" x="880" y="474">・縮小画像と OCR テキスト（解析中のみ）</text>
+          <text class="s" x="880" y="494">・開封／判断の回数（商品名なし）</text>
+          <text class="br" x="880" y="520">絶対に出さないもの</text>
+          <text class="s" x="880" y="542">・現在地（N-21） ・欲しいもの一覧</text>
+          <text class="s" x="880" y="560">・推し一覧 ・除外アプリの画像（F-08）</text>
+
+          <rect class="teal" x="864" y="592" width="276" height="82" rx="4"/><text class="b" x="1002" y="616" text-anchor="middle">収集ジョブ → フィード配信（Ph.2）</text><text class="s" x="1002" y="636" text-anchor="middle">スキーマ検証＋異常値除去して</text><text class="s" x="1002" y="654" text-anchor="middle">地域分割 JSON ＋ ETag で配信</text>
+
+          <rect class="chip" x="864" y="692" width="276" height="60" rx="4"/><text class="b" x="1002" y="717" text-anchor="middle">FCM（トピック配信・Ph.2）</text><text class="s" x="1002" y="737" text-anchor="middle">「新着あり」の合図だけ通知</text>
+
+          <!-- Cross links -->
+          <path class="arm" d="M768 545H834V127H860" marker-end="url(#am)"/>
+          <text class="m" x="830" y="250" text-anchor="end" transform="rotate(-90 830 250)">同意時のみ HTTPS</text>
+          <path class="arm" d="M860 633H774" marker-end="url(#am)"/>
+          <path class="arm" d="M860 722H774" marker-end="url(#am)"/>
+        </svg>
+      </div>
+      <figcaption>マゼンタ枠はコア要件を担う部品、茶の点線枠は v6 で補強した安全装置（上書き防止・再予約・同意撤回キャンセル・キルスイッチ・画像GC・ロック保護）。</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="sec-alt" id="lifecycle">
+  <div class="in">
+    <h2>データと状態遷移：「AI がユーザーの編集を消さない」設計</h2>
+    <p>初心者が一番ハマりやすいバグが、<strong>「画面で手直しした直後に、裏で動いていた AI の結果が返ってきて元の文字に上書きされる」</strong>現象です。これを防ぐため、minamo では欲しいもの1件（<code>Wish</code>）の状態と編集フラグを最初にハッキリ決めます。</p>
+
+    <figure class="fig">
+      <p class="fig-title">端末保存を先に終わらせ、後から届くクラウド AI は「未編集の項目だけ」に書き込む</p>
+      <div class="svg-scroll">
+        <svg viewBox="0 0 980 290" role="img" aria-label="Wish 1件の状態遷移と AI マージの流れ図。スクショ受領→下書き（OCR保存）→予約中→通知済み→買った／いらない／あとで／期限切れ。横から非同期で届く Gemini 解析結果は isUserEdited=false の項目にだけマージされる。">
+          <defs>
+            <marker id="st-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0L10,5L0,10z" class="hd"/></marker>
+            <marker id="st-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0L10,5L0,10z" class="hdm"/></marker>
+            <marker id="st-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0L10,5L0,10z" class="hdb"/></marker>
+          </defs>
+          <!-- Main row -->
+          <rect class="chip" x="18" y="42" width="124" height="58" rx="6"/><text class="b" x="80" y="67" text-anchor="middle">1. 受領</text><text class="s" x="80" y="86" text-anchor="middle">画像コピー・UUID</text>
+          <line class="ar" x1="142" y1="71" x2="168" y2="71" marker-end="url(#st-a)"/>
+
+          <rect class="key" x="172" y="42" width="144" height="58" rx="6"/><text class="b" x="244" y="67" text-anchor="middle">2. 下書き保存</text><text class="s" x="244" y="86" text-anchor="middle">端末OCR（5秒以内）</text>
+          <line class="ar" x1="316" y1="71" x2="342" y2="71" marker-end="url(#st-a)"/>
+
+          <rect class="chip" x="346" y="42" width="140" height="58" rx="6"/><text class="b" x="416" y="67" text-anchor="middle">3. 予約中</text><text class="s" x="416" y="86" text-anchor="middle">AlarmManager登録</text>
+          <line class="ar" x1="486" y1="71" x2="512" y2="71" marker-end="url(#st-a)"/>
+
+          <rect class="chip" x="516" y="42" width="126" height="58" rx="6"/><text class="b" x="579" y="67" text-anchor="middle">4. 通知済み</text><text class="s" x="579" y="86" text-anchor="middle">1タップ選択待ち</text>
+
+          <!-- Terminal outcomes -->
+          <line class="ar" x1="642" y1="54" x2="704" y2="38" marker-end="url(#st-a)"/>
+          <rect class="teal" x="708" y="16" width="120" height="44" rx="6"/><text class="b" x="768" y="43" text-anchor="middle">買った</text>
+
+          <line class="ar" x1="642" y1="71" x2="704" y2="90" marker-end="url(#st-a)"/>
+          <rect class="chip" x="708" y="70" width="120" height="44" rx="6"/><text class="b" x="768" y="97" text-anchor="middle">いらない</text>
+
+          <line class="ar" x1="642" y1="88" x2="704" y2="144" marker-end="url(#st-a)"/>
+          <rect class="chip" x="708" y="124" width="120" height="44" rx="6"/><text class="b" x="768" y="151" text-anchor="middle">期限切れ</text>
+
+          <!-- Snooze loop back -->
+          <path class="arb" d="M579 100V148H416V104" marker-end="url(#st-b)"/>
+          <text class="br" x="498" y="142" text-anchor="middle">あとで（既定：3日後など）→ 再予約</text>
+
+          <!-- GC note -->
+          <line class="ar" x1="828" y1="38" x2="862" y2="66" marker-end="url(#st-a)" stroke-dasharray="3 3"/>
+          <line class="ar" x1="828" y1="92" x2="862" y2="82" marker-end="url(#st-a)" stroke-dasharray="3 3"/>
+          <rect class="fix" x="866" y="44" width="98" height="72" rx="6"/><text class="b" x="915" y="72" text-anchor="middle">画像GC</text><text class="s" x="915" y="92" text-anchor="middle">猶予期間後に</text><text class="s" x="915" y="108" text-anchor="middle">ファイル削除</text>
+
+          <!-- Async AI path -->
+          <rect class="fix" x="172" y="192" width="234" height="74" rx="6"/>
+          <text class="b" x="289" y="218" text-anchor="middle">非同期クラウド AI（同意者のみ）</text>
+          <text class="s" x="289" y="238" text-anchor="middle">WorkManager → Gemini（Schema検証）</text>
+          <text class="m" x="289" y="256" text-anchor="middle">isUserEdited=false の項目だけ更新</text>
+          <path class="arm" d="M244 100V188" marker-end="url(#st-m)" stroke-dasharray="4 3"/>
+          <path class="arm" d="M294 192V104" marker-end="url(#st-m)"/>
+          <text class="m" x="304" y="166">上書き防止マージ</text>
+
+          <!-- Restore missing image -->
+          <rect class="lay" x="456" y="192" width="372" height="74" rx="6"/>
+          <text class="b" x="476" y="218">機種変更・バックアップ復元時の特別状態：復元画像なし</text>
+          <text class="s" x="476" y="238">Auto Backup は 25MB 上限のため画像を含めない。DB に残ったパスに</text>
+          <text class="s" x="476" y="256">実ファイルが無いときは、落ちずにプレースホルダー画像を表示し再選択を案内する。</text>
+        </svg>
+      </div>
+      <figcaption>「あとで」を押したときは元のデータに上書きせず、再予約時刻だけを更新します。削除済みのデータは <code>deletedAt</code> を入れて論理削除し、将来のクラウド同期（F-34）で「他の端末でも消す」処理につなげます。</figcaption>
+    </figure>
+
+    <dl class="kv">
+      <div>
+        <dt>主キー（id）</dt>
+        <dd>連番の数値ではなく <strong>UUID（v4 または v7）</strong>を使います。将来 F-34 で複数端末から同期しても ID が衝突しません。</dd>
+      </div>
+      <div>
+        <dt>上書き防止フラグ</dt>
+        <dd>商品名・価格・期限・店名ごとに「ユーザーが手動で直したか」を持ちます（または <code>editedFields</code> の集合）。AI の返答が後から届いても、直した項目は絶対に触りません。</dd>
+      </div>
+      <div>
+        <dt>同期用タイムスタンプ</dt>
+        <dd><code>updatedAt</code>（最終更新時刻）と <code>deletedAt</code>（論理削除時刻、null なら有効）を最初から持たせておきます。Room のマイグレーションもスキーマ JSON を Git に保存して自動テストします。</dd>
+      </div>
+      <div>
+        <dt>画像ファイルの寿命管理</dt>
+        <dd>受け取った画像は長辺 1,600px 程度に縮小して保存し、容量の肥大化を防ぎます。「買った」「いらない」から一定期間（例：30日）経過した画像、または論理削除された画像はバックグラウンド処理（GC）で掃除します。</dd>
+      </div>
+    </dl>
+  </div>
+</section>
+
+<section class="sec" id="safety">
+  <div class="in">
+    <h2>OS 制約・プライバシー・安全装置の守り方</h2>
+    <p>Android のリマインドアプリは、<strong>「通知が届かない」「プライバシーで審査に落ちる」「AI 費用が跳ね上がる」</strong>の3つでつまずきがちです。対策を1つずつ設計に組み込みました。</p>
+    <div class="cols2 accent-top">
+      <div>
+        <h3>通知とアラームが届かない事故を防ぐ</h3>
+        <ul class="clean">
+          <li><strong>再予約の契機を5つにする</strong>：<code>BOOT_COMPLETED</code>（再起動）と <code>MY_PACKAGE_REPLACED</code>（アプリ更新）に加え、<code>TIME_SET</code>（時刻変更）・<code>TIMEZONE_CHANGED</code>（タイムゾーン変更）・<code>ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED</code>（権限変化）で Room から全件張り直します。</li>
+          <li><strong>許可がないときの逃げ道</strong>：Android 12+ で「正確なアラーム」が未許可のときは <code>setWindow</code> で代替しつつ、設定画面に再許可の導線を出します。</li>
+          <li><strong>省電力対策</strong>：一部メーカー端末で裏の処理が止まることを想定し、通知テストボタンと「電池最適化の対象外にする案内（任意）」をヘルプに置きます。</li>
+          <li><strong>溢れた通知の優先順位</strong>：1日3件の上限を超えたときは「① 期限直前 ＞ ② 給料日 ＞ ③ あとで ＞ ④ コラボ」の順に優先し、押し出された分は夜のまとめ通知へ回します。</li>
+        </ul>
+      </div>
+      <div>
+        <h3>プライバシー・同意撤回・費用暴走を防ぐ</h3>
+        <ul class="clean">
+          <li><strong>画面ロックの死角を消す</strong>：生体認証ロック（N-23）をオンにしている間は、タスク一覧のプレビューを <code>FLAG_SECURE</code> で隠し、通知は <code>VISIBILITY_PRIVATE</code> でロック画面上の商品名・画像表示を伏せます。</li>
+          <li><strong>同意の撤回を即効にする</strong>：設定画面でクラウド AI をオフにしたら、WorkManager に残っている送信待ちジョブ（<code>cloud_ai_upload</code> タグ）を即座にキャンセルします。</li>
+          <li><strong>キルスイッチ（費用暴走対策）</strong>：端末内の月300回カウンターは「データ消去や再インストール」でリセットされます。バグや悪用で費用が跳ね上がらないよう、Remote Config に <code>enable_cloud_ai = false</code> の緊急停止スイッチを置きます。</li>
+          <li><strong>エラー監視の工夫</strong>：Crashlytics は既定オフ（同意者のみ）のため、非同意端末の起動直後クラッシュは見えにくくなります。リリース前に Play の内部テストと自前の実機確認で重点的に拾います。</li>
+        </ul>
+      </div>
+    </div>
+    <p class="note-line"><strong>スクショ内の個人情報への注意：</strong>同意を得てクラウド AI に画像を送る場合でも、SNS のアカウント名・注文番号・住所などが写り込むことがあります。有料枠 Gemini（学習不使用）であっても、送信前の説明画面でその旨を分かりやすく伝え、可能なら「テキスト（OCR結果）のみで解析」を選べる余地を残します。</p>
+  </div>
+</section>
+
+<section class="sec-alt" id="cloud">
+  <div class="in">
+    <h2>クラウド比較と月額コスト：固定費ほぼ 0 円、中心は AI の従量代</h2>
+    <p>「AWS と Google Cloud（Firebase）のどちらが良いか」を比べると、<strong>月額費用はどちらもほぼ同じ</strong>ですが、運用する部品の数は Firebase が圧倒的に少なくて済みます。</p>
+
+    <div class="stats">
+      <div><span class="big-num">ほぼ0円</span><span class="cap">MVP（クラウドAIなし）の月額固定費</span></div>
+      <div><span class="big-num">約6,500円</span><span class="cap">1,000人時の月額試算（Firebase）</span></div>
+      <div><span class="big-num">約6.1万円</span><span class="cap">1万人時の月額試算（Firebase）</span></div>
+      <div><span class="big-num">12円</span><span class="cap">同意者1人・月100枚時のAI代（上限50円）</span></div>
+    </div>
+
+    <figure class="fig">
+      <p class="fig-title">1万人規模でも費用の 97% 以上は Gemini API 代で、インフラ固定費の差はわずか数ドル</p>
+      <div class="svg-scroll">
+        <svg class="compact-svg" viewBox="0 0 700 280" role="img" aria-label="AWS と Google Cloud（Firebase）の月額コスト比較の横棒グラフ。初期1,000人は Firebase $43.1、AWS $44.4。成長期1万人は Firebase $406.7、AWS $415.3。うち AI 代はそれぞれ $42.9、$402.9。">
+          <!-- gridlines -->
+          <line x1="160" y1="30" x2="160" y2="235" stroke="#b9c9cf" stroke-width="1"/>
+          <line x1="270" y1="30" x2="270" y2="235" stroke="#d9e4e8" stroke-width="1"/>
+          <line x1="380" y1="30" x2="380" y2="235" stroke="#d9e4e8" stroke-width="1"/>
+          <line x1="490" y1="30" x2="490" y2="235" stroke="#d9e4e8" stroke-width="1"/>
+          <line x1="600" y1="30" x2="600" y2="235" stroke="#d9e4e8" stroke-width="1"/>
+          <text class="s" x="160" y="255" text-anchor="middle">$0</text>
+          <text class="s" x="270" y="255" text-anchor="middle">$110</text>
+          <text class="s" x="380" y="255" text-anchor="middle">$220</text>
+          <text class="s" x="490" y="255" text-anchor="middle">$330</text>
+          <text class="s" x="600" y="255" text-anchor="middle">$440</text>
+
+          <!-- 1k group -->
+          <text class="b" x="148" y="64" text-anchor="end">1,000人 · Firebase</text>
+          <g class="bar-group"><title>初期1,000人 Firebase: $43.1（うちAI $42.9、約6,500円）</title>
+            <rect x="160" y="46" width="43.1" height="24" fill="#d6127e"/>
+            <text x="210" y="63">$43.1（約6,500円）</text>
+          </g>
+          <text class="b" x="148" y="98" text-anchor="end">1,000人 · AWS</text>
+          <g class="bar-group"><title>初期1,000人 AWS: $44.4（うちAI $42.9、約6,700円）</title>
+            <rect x="160" y="80" width="44.4" height="24" fill="#a8551b"/>
+            <text x="212" y="97">$44.4（約6,700円）</text>
+          </g>
+
+          <!-- 10k group -->
+          <text class="b" x="148" y="160" text-anchor="end">1万人 · Firebase</text>
+          <g class="bar-group"><title>成長期1万人 Firebase: $406.7（うちAI $402.9、約6.1万円）</title>
+            <rect x="160" y="142" width="406.7" height="28" fill="#d6127e"/>
+            <text x="574" y="161">$406.7（約6.1万円）</text>
+          </g>
+          <text class="b" x="148" y="200" text-anchor="end">1万人 · AWS</text>
+          <g class="bar-group"><title>成長期1万人 AWS: $415.3（うちAI $402.9、約6.2万円）</title>
+            <rect x="160" y="182" width="415.3" height="28" fill="#a8551b"/>
+            <text x="583" y="201">$415.3（約6.2万円）</text>
+          </g>
+        </svg>
+      </div>
+      <figcaption>試算前提（v5 継承・1ドル＝150円換算）：クラウド AI 同意率 50%、同意者1人あたり月100枚解析（1枚 約 $0.0008）、コラボ抽出1日100件。<strong>注意点：</strong>Gemini Nano 非対応機での誤判定・失敗リトライ・再解析が増えると単価が上がります。</figcaption>
+    </figure>
+
+    <div class="cols2">
+      <div>
+        <h3>推奨：Google Cloud（Firebase）</h3>
+        <p><strong>AI の鍵をアプリにも自前サーバーにも置かなくて済む</strong>（Firebase AI Logic＋App Check）のが最大の決め手です。自作するのは Phase 2 のコラボ収集ジョブ1本だけで、個人開発でも運用が軽くなります。</p>
+        <p><strong>弱みと対策：</strong>端末側の月300回カウンターは再インストールでリセットされます。厳密に1人単位の上限を守りたいときだけ、将来 Cloud Functions 等で中継する選択肢に切り替えます。</p>
+      </div>
+      <div>
+        <h3>代替：AWS（東京 ap-northeast-1）</h3>
+        <p>API Gateway＋Lambda で AI 呼び出しを中継し、Play Integrity の検証と Secrets Manager での鍵管理を自分で書きます。<strong>会社標準が AWS の場合や、利用者ごとの月間上限をサーバー側で厳密に止めたい場合</strong>にはこちらが向きます。</p>
+        <p>その場合も、FCM・Analytics・Crashlytics・Remote Config は無料の Firebase をそのまま併用するのが現実的です。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="feeds">
+  <div class="in">
+    <h2>Phase 2 の外部データ設計：コラボ収集と店舗フィード</h2>
+    <p>v5 の「外部情報はクラウドで1回だけ集めて全員に同じ JSON を配る」という設計は、プライバシー面で非常に優秀です。v6 では<strong>壊れたデータや重すぎるファイルでアプリが死なないためのルール</strong>を足しました。</p>
+    <div class="cols2">
+      <div>
+        <h3>コラボ情報収集（Cloud Run jobs）</h3>
+        <ul class="clean">
+          <li><strong>取得元の規約確認</strong>：公式サイトや RSS・公開 API を優先し、無断スクレイピングを避けます。HTML 変更で取得件数が急減したときはログ／通知で異常を検知します。</li>
+          <li><strong>プロンプトインジェクション対策</strong>：外部ページの文章を Gemini に渡すときは、システム指示と入力データを明確に分離し、<strong>構造化出力（JSON Schema）</strong>と URL ドメイン検証・文字数制限を通ったものだけ公開します。</li>
+          <li><strong>通信量の節約</strong>：配信 JSON には <code>schemaVersion</code> と <code>ETag</code> を付け、更新がない端末には <code>304 Not Modified</code> を返して転送量を抑えます。</li>
+          <li><strong>FCM の合図</strong>：Cloud Run jobs は新しいコラボがあった日だけトピックへ「新着あり」を1回だけ送ります（多重送信防止に日付キーを付与）。</li>
+        </ul>
+      </div>
+      <div>
+        <h3>店舗フィードと Geofencing</h3>
+        <ul class="clean">
+          <li><strong>2MB の壁を地域分割で回避</strong>：全国のドラッグストア・書店を1ファイルに入れると 2MB を大きく超えます。<strong>都道府県別やメッシュ単位に分割</strong>し、ユーザーが設定したエリアや現在地周辺のファイルだけを取得します（位置はサーバーに送らないため、ファイル選択は端末内か市区町村選択に留めます）。</li>
+          <li><strong>入れ替えタイミングの現実解</strong>：バックグラウンドでの常時移動検知は電池消費と Play 審査の負担が大きいので、最初は「アプリを開いたとき」＋「1日1回の定期更新時」に最寄り100件を入れ替える運用から試します。</li>
+          <li><strong>ライセンス確認</strong>：OpenStreetMap（OSM）を使う場合は ODbL ライセンス（出典表記など）の順守と、閉店・移転の鮮度チェックが必要です。</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec-alt" id="client">
+  <div class="in">
+    <h2>技術選定：ネイティブ Kotlin を推奨、ただし初日に互換性を試す</h2>
+    <p>minamo の中核（通知・ジオフェンス・共有メニュー・端末内 OCR／Gemini Nano）はすべて Android OS に近い機能です。このため、<strong>ネイティブ Kotlin＋Jetpack Compose</strong> が最も詰まりにくい選択です。</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>比較項目</th>
+            <th>Kotlin＋Compose（推奨）</th>
+            <th>Expo（React Native）</th>
+            <th>Flutter</th>
+            <th>KMP（共通ロジック）</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>中核機能との相性</td>
+            <td>◎ OS の API を直接呼べる</td>
+            <td>△ OCR や共有受信で独自実装やβ機能に頼る</td>
+            <td>○ 外部パッケージ選定の手間あり</td>
+            <td>◎ Android 側はそのまま直接呼べる</td>
+          </tr>
+          <tr>
+            <td>iOS 展開のしやすさ</td>
+            <td>× 別途 Swift で作る</td>
+            <td>◎ 同じコードで出せる</td>
+            <td>◎ 同じコードで出せる</td>
+            <td>○ 業務ロジックを共有しやすい</td>
+          </tr>
+          <tr>
+            <td>公式推奨 32項目</td>
+            <td>そのまま適用できる</td>
+            <td>考え方のみ適用</td>
+            <td>MVVM ガイドあり</td>
+            <td>Android 部分に適用</td>
+          </tr>
+          <tr>
+            <td>選ぶべき条件</td>
+            <td>まず Android で確実に動く MVP を作る</td>
+            <td>半年以内に iOS も必須で React 経験者が中心</td>
+            <td>Dart 経験が豊富で両 OS 同時公開</td>
+            <td>MVP 成功後に iOS 版を追加するとき</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>着手初日の「互換性スパイク（PoC）」リスト</h3>
+    <p>v5 の表にある最新系は、時期によってはライブラリ同士の相性エラーが出やすい組み合わせです。コード全体を書き始める前に、初日の半日だけで次が<strong>クリーンビルド＆実機起動</strong>できるか確かめます。</p>
+    <ul class="clean">
+      <li><code>AGP 9</code> ＋ <code>Kotlin 2.3</code> ＋ <code>Compose</code> ＋ <code>Hilt</code> の最小プロジェクトが通るか（詰まったら安定実績のある1つ前の AGP／Compose へ）。</li>
+      <li><code>Room 3.0.3</code> と KSP・Hilt が共存できるか（非互換があれば 手堅く <strong>Room 2.x 安定版</strong>で始め、UUID・Repository 分離で後から移行）。</li>
+      <li><code>Navigation 3</code> で共有 Intent からのディープリンクと、通知ボタンからの画面復帰が素直に動くか。</li>
+      <li><code>ML Kit 日本語OCR（同梱型）</code> がオフライン・機内モードで 5 秒以内に動くか。</li>
+    </ul>
+  </div>
+</section>
+
+<section class="sec" id="decide">
+  <div class="in">
+    <h2>開発に入る前に決めておくこと（チェックリスト）</h2>
+    <p>迷ったまま実装を始めると手戻りが大きくなる項目を、優先順に並べました。</p>
+    <div class="cols2 mag-top">
+      <div>
+        <h3>MVP 開始前に決める（必須）</h3>
+        <ol class="clean">
+          <li><strong>F-01（自動取り込み）の扱い</strong>：MVP は「共有メニュー＋写真選択」に絞り、Play の写真権限ポリシー申告の見込みを確認してから自動取り込みを判断する。</li>
+          <li><strong>「あとで」ボタンの既定時間</strong>：通知の「あとで」を押したときに何日後（例：翌日夜／3日後／週末）へ再予約するか。</li>
+          <li><strong>クラウド AI に送る解像度</strong>：実際のスクショ数十枚で「低解像度（約280トークン）＋OCR 文字」と「既定（約1,120トークン）」の精度差を測る。</li>
+          <li><strong>Gemini Nano 非対応機での判定ルール</strong>：価格表記（円・¥）・EC ドメイン・キーワードなど、OCR だけで「商品か」を絞る基準。</li>
+        </ol>
+      </div>
+      <div>
+        <h3>公開前・Phase 2 前に決める</h3>
+        <ol class="clean">
+          <li><strong>Play ストア審査と規約</strong>：<code>SCHEDULE_EXACT_ALARM</code> の利用説明、プライバシーポリシー、データセーフティフォーム（画像送信・Analytics・FCM）、同意撤回導線。</li>
+          <li><strong>機種変更時の割り切り</strong>：F-34（同期）まで「画像は戻らない」前提をオンボーディングで伝え、JSON 書き出し（F-33）を早めるか決める。</li>
+          <li><strong>クラウド AI 課金の監視</strong>：Google Cloud 予算アラート＋Remote Config キルスイッチの運用手順（誰がいつオフにするか）。</li>
+          <li><strong>店舗フィードの入手元</strong>：OSM（ODbL ライセンス・出典表示）を使うか、対象チェーンを絞って自前リストで始めるか。</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec-alt" id="glossary">
+  <div class="in">
+    <h2>初心者向け 用語・単語リスト</h2>
+    <p>専門用語が分からなくなったら、下の分類から探してください。説明は minamo の使い方に合わせて短く言い換えています。</p>
+    <p class="meta">ジャンプ：
+      <a href="#g-design">設計の基本</a> ／
+      <a href="#g-android">Android の仕組み</a> ／
+      <a href="#g-ai">AI・データ安全</a> ／
+      <a href="#g-cloud">クラウド・インフラ</a>
+    </p>
+
+    <div class="g-cat" id="g-design">
+      <h3>設計の基本<span>9語</span></h3>
+      <dl class="gl">
+        <div><dt>MVP<small>最小限の製品</small></dt><dd>価値を確かめるために最初に出す、必要最小限のアプリ。minamo では「共有→OCR→通知→判断」の1周。</dd></div>
+        <div><dt>SSOT（唯一の正）<small>Single Source of Truth</small></dt><dd>正しいデータの置き場所を1か所に決めること。minamo ではスマホの中の Room データベース。</dd></div>
+        <div><dt>UDF（単方向データフロー）</dt><dd>画面に表示する状態は下（データ）から上（画面）へ、操作は上から下へ、流れを一方向にそろえる決まり。</dd></div>
+        <div><dt>Repository（リポジトリ）</dt><dd>データの出し入れ口。画面は DB や通信に直接触らずここを通すので、将来の同期（F-34）も差し替えやすい。</dd></div>
+        <div><dt>UUID<small>衝突しないID</small></dt><dd>世界中でほぼ重複しないランダムな文字列ID。連番（1,2,3...）と違い、複数端末で後から同期してもぶつからない。</dd></div>
+        <div><dt>論理削除<small>deletedAt</small></dt><dd>データをすぐ消さず「消えた時刻」を書き込んで見えなくする方法。あとで他端末と同期するときに「消した事実」を伝えられる。</dd></div>
+        <div><dt>GC（画像クリーンアップ）<small>Garbage Collection</small></dt><dd>不要になった古い画像ファイルを定期的に掃除し、スマホの容量がいっぱいにならないようにする仕組み。</dd></div>
+        <div><dt>キルスイッチ<small>kill switch</small></dt><dd>不具合や費用暴走が起きたときに、アプリを更新せず遠隔ですぐ機能を止められる非常ボタン。</dd></div>
+        <div><dt>スパイク（PoC）<small>技術検証</small></dt><dd>本番コードを書く前に「この道具同士がちゃんと一緒に動くか」だけを短時間で試す実験。</dd></div>
+      </dl>
+    </div>
+
+    <div class="g-cat" id="g-android">
+      <h3>Android の仕組み<span>10語</span></h3>
+      <dl class="gl">
+        <div><dt>Room（ルーム）</dt><dd>スマホの中にデータを保存する Google 公式のデータベース部品。</dd></div>
+        <div><dt>DataStore（データストア）</dt><dd>給料日・通知上限・AI同意など、小さな設定値を保存する部品。</dd></div>
+        <div><dt>AlarmManager<small>正確なアラーム</small></dt><dd>決めた時刻にアプリを起こす OS の仕組み。±5分を守るには <code>SCHEDULE_EXACT_ALARM</code> の許可が必要。</dd></div>
+        <div><dt>WorkManager</dt><dd>アプリを閉じても、ネット接続などの条件がそろったときに「あとで実行」してくれる安全な裏方。</dd></div>
+        <div><dt>BroadcastReceiver<small>OS合図の受信機</small></dt><dd>再起動（<code>BOOT_COMPLETED</code>）や時刻変更（<code>TIME_SET</code>）など OS からの合図を受け取り、アラームを張り直す部品。</dd></div>
+        <div><dt>Geofencing API<small>ジオフェンス</small></dt><dd>地図上に見えない円を置き、出入りしたら知らせる仕組み。1アプリ100件まで。</dd></div>
+        <div><dt>FLAG_SECURE</dt><dd>アプリ切り替え画面（履歴）で中身が丸見えにならないよう隠し、スクショも防ぐ Android の設定。</dd></div>
+        <div><dt>VISIBILITY_PRIVATE</dt><dd>スマホのロック画面で、通知の詳しい内容（商品名など）を隠す設定。</dd></div>
+        <div><dt>Auto Backup<small>自動バックアップ</small></dt><dd>Google ドライブにアプリデータを控える標準機能。上限 25MB なので画像は入れない。</dd></div>
+        <div><dt>Intent／Photo Picker</dt><dd>Intent は他アプリの「共有」から画像を受け取る仕組み。Photo Picker は写真全体の権限なしで選ばせる画面。</dd></div>
+      </dl>
+    </div>
+
+    <div class="g-cat" id="g-ai">
+      <h3>AI・データ安全<span>6語</span></h3>
+      <dl class="gl">
+        <div><dt>OCR<small>文字認識</small></dt><dd>スクショの中の文字を読み取ってテキストにする技術。ML Kit は通信なしでスマホの中で動く。</dd></div>
+        <div><dt>Gemini Nano</dt><dd>対応スマホの中だけで動く小さな AI。通信費もゼロで、画像が外に出ない。</dd></div>
+        <div><dt>有料枠と無料枠<small>Gemini API</small></dt><dd>有料枠は送ったデータが AI の学習に使われない。minamo は要件 N-22 のため有料枠だけを使う。</dd></div>
+        <div><dt>JSON Schema 検証</dt><dd>AI の返答が「決めた形式・妥当な価格や日付か」をプログラムでチェックし、壊れたデータを弾く仕組み。</dd></div>
+        <div><dt>プロンプトインジェクション</dt><dd>外部サイトやスクショ内の悪意ある文章が AI をだまし、意図しない出力をさせる攻撃。</dd></div>
+        <div><dt>オプトイン／同意撤回</dt><dd>オプトインは「はい」と押すまで送らない仕組み。撤回は後からオフに戻して送信待ちも止めること。</dd></div>
+      </dl>
+    </div>
+
+    <div class="g-cat" id="g-cloud">
+      <h3>クラウド・インフラ<span>7語</span></h3>
+      <dl class="gl">
+        <div><dt>サーバーレス</dt><dd>常に動かすサーバーを持たず、呼ばれたときだけ動いて使った分だけ払う仕組み。</dd></div>
+        <div><dt>Firebase AI Logic</dt><dd>AI の鍵をアプリに埋め込まず、安全に Gemini を呼べる Firebase の窓口。</dd></div>
+        <div><dt>App Check・Play Integrity</dt><dd>Google Play から入れた正規のアプリからの通信か確認し、不正利用を防ぐ仕組み。</dd></div>
+        <div><dt>Remote Config</dt><dd>アプリを更新せずに、AI モデル名・セール日・キルスイッチなどを遠隔で切り替える仕組み。</dd></div>
+        <div><dt>FCM<small>プッシュ通知</small></dt><dd>サーバーからスマホへ「新着あり」の合図を届ける無料の仕組み。</dd></div>
+        <div><dt>ETag・304 Not Modified</dt><dd>「前回と同じ内容なら再ダウンロードしない」ことで通信量と費用を節約する仕組み。</dd></div>
+        <div><dt>ODbL<small>OpenStreetMap ライセンス</small></dt><dd>誰でも使える地図データ OSM の利用条件。出典表示などのルールがある。</dd></div>
+      </dl>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="sources">
+  <div class="in">
+    <h2>出典・参照元（主要一次資料）</h2>
+    <p class="meta">元の「minamo アーキテクチャ比較 2.html」（v5：2026年12月22日）で参照されていた公式資料のうち、設計判断に直結する主要リンクです。</p>
+    <ol class="src">
+      <li>Firebase の料金プラン／<a href="https://firebase.google.com/pricing" target="_blank" rel="noopener noreferrer">firebase.google.com/pricing</a></li>
+      <li>Firebase AI Logic 本番環境チェックリスト／<a href="https://firebase.google.com/docs/ai-logic/production-checklist" target="_blank" rel="noopener noreferrer">firebase.google.com/docs/ai-logic/production-checklist</a></li>
+      <li>Firebase AI Logic のクォータ／<a href="https://firebase.google.com/docs/ai-logic/quotas" target="_blank" rel="noopener noreferrer">firebase.google.com/docs/ai-logic/quotas</a></li>
+      <li>Gemini API 料金（有料枠のデータ利用）／<a href="https://aistudio.google.com/docs/pricing" target="_blank" rel="noopener noreferrer">aistudio.google.com/docs/pricing</a></li>
+      <li>Gemini API Media resolution／<a href="https://ai.google.dev/gemini-api/docs/media-resolution" target="_blank" rel="noopener noreferrer">ai.google.dev/gemini-api/docs/media-resolution</a></li>
+      <li>Play Integrity API の設定／<a href="https://developer.android.com/google/play/integrity/setup" target="_blank" rel="noopener noreferrer">developer.android.com/google/play/integrity/setup</a></li>
+      <li>Android アーキテクチャに関する推奨事項／<a href="https://developer.android.com/topic/architecture/recommendations?hl=ja" target="_blank" rel="noopener noreferrer">developer.android.com/topic/architecture/recommendations</a></li>
+      <li>Build an offline-first app／<a href="https://developer.android.com/topic/architecture/data-layer/offline-first" target="_blank" rel="noopener noreferrer">developer.android.com/topic/architecture/data-layer/offline-first</a></li>
+      <li>Schedule alarms／<a href="https://developer.android.com/training/scheduling/alarms" target="_blank" rel="noopener noreferrer">developer.android.com/training/scheduling/alarms</a></li>
+      <li>Create and monitor geofences／<a href="https://developer.android.com/develop/sensors-and-location/location/geofencing" target="_blank" rel="noopener noreferrer">developer.android.com/develop/sensors-and-location/location/geofencing</a></li>
+      <li>Android の自動バックアップ（Auto Backup）／<a href="https://developer.android.com/identity/data/autobackup" target="_blank" rel="noopener noreferrer">developer.android.com/identity/data/autobackup</a></li>
+      <li>Google Play の写真と動画の権限ポリシー／<a href="https://support.google.com/googleplay/android-developer/answer/14115180" target="_blank" rel="noopener noreferrer">support.google.com/googleplay/android-developer/answer/14115180</a></li>
+      <li>Behavior changes: Apps targeting Android 16／<a href="https://developer.android.com/about/versions/16/behavior-changes-16" target="_blank" rel="noopener noreferrer">developer.android.com/about/versions/16/behavior-changes-16</a></li>
+      <li>Now in Android（公式サンプル）／<a href="https://github.com/android/nowinandroid" target="_blank" rel="noopener noreferrer">github.com/android/nowinandroid</a></li>
+      <li>Cloud Run pricing／<a href="https://cloud.google.com/run/pricing" target="_blank" rel="noopener noreferrer">cloud.google.com/run/pricing</a></li>
+    </ol>
+    <footer>
+      <p>minamo アーキテクチャ設計書 v6（2026-12-25）。金額試算は 1ドル＝150円・同意率50%・同意者月100枚解析を前提とした概算で、税・ログ保存費・再解析リトライ分は含みません。ライブラリ版数・Gemini モデルID・OSM データのライセンスは実装着手時に公式ページで再確認してください。</p>
+    </footer>
+  </div>
+</section>
+
+</main>
+</body>
+</html>
